@@ -9,7 +9,7 @@ This entry runs stock Caph from `Caphfile` with no custom benchmark handler modu
 * `accessLog off`: disables per request JSON access logs during benchmarks.
 * `httpPort 8080` and `httpsPort 8443`: binds only the arena ports (`:8080` plaintext HTTP/1.1 for readiness and resilience probes, `:8081` HTTP/1.1 over TLS, and `:8443` HTTP/2 over TCP and HTTP/3 over QUIC) without opening port 80.
 * `maxConnectionsPerClient off`: disables the default 512 per IP connection cap so all load generator connections from `localhost` are admitted while `maxConnections auto` still guards open file descriptors.
-* `serveFiles /static/* /data`: serves `/data/static/*` directly from the mounted volume using Caph's native static file handler, ready packed `.zst`/`.br`/`.gz` sidecars, and bounded per worker file cache that revalidates `(dev, ino, len, mtime)` against disk every second.
+* `serveFiles /static/* /data`: serves `/data/static/*` directly from the mounted volume using Caph's native static file handler, ready packed `.zst`/`.br`/`.gz` sidecars, and bounded per worker file cache that revalidates `(dev, ino, len, mtime, ctime)` against disk every second.
 * Build flags: compiled from a pinned commit/tag with `RUSTFLAGS="-C target-cpu=native"` for the benchmark host CPU.
 
 ## Profiles
