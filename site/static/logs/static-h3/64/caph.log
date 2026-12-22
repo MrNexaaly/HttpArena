@@ -1,0 +1,213 @@
+2026-12-22T12:55:57.945Z warn  config: site https://localhost:8081: /certs/server.crt: chain not checked: no trusted CA bundle found; set SSL_CERT_FILE
+2026-12-22T12:55:57.951Z info  accepting up to 524160 connections, unlimited per client
+2026-12-22T12:55:58.038Z info  64 worker threads
+2026-12-22T12:55:58.040Z info  listening on port 8080
+2026-12-22T12:55:58.040Z info  listening on port 8081 (TLS)
+2026-12-22T12:55:58.040Z info  listening on port 8081 (QUIC, HTTP/3)
+2026-12-22T12:55:58.041Z info  listening on port 8443 (TLS)
+2026-12-22T12:55:58.041Z info  listening on port 8443 (QUIC, HTTP/3)
+2026-12-22T12:55:58.044Z info  caph 1.2.0 started
+2026-12-22T12:56:20.559Z info  quic: we closed with H3_EXCESSIVE_LOAD (slow read) (seen 1x): connection from [::ffff:127.0.0.1]:46371 (SNI localhost), closed by us: H3_EXCESSIVE_LOAD slow read
+  last 64 events:
+  ... 83919 earlier events
+  + 5026.987ms   ACK largest=48787 delay=0
+  + 5027.000ms rx 1-RTT pn=19601 len=9
+  + 5027.000ms   ACK largest=48789 delay=0
+  + 5027.018ms rx 1-RTT pn=19602 len=9
+  + 5027.018ms   ACK largest=48793 delay=2
+  + 5027.041ms rx 1-RTT pn=19603 len=9
+  + 5027.041ms   ACK largest=48797 delay=2
+  + 5027.074ms rx 1-RTT pn=19604 len=9
+  + 5027.074ms   ACK largest=48800 delay=1
+  + 5027.078ms rx 1-RTT pn=19605 len=9
+  + 5027.078ms   ACK largest=48803 delay=0
+  + 5027.085ms tx 1-RTT pn=49342 size=35
+  + 5027.098ms rx 1-RTT pn=19606 len=9
+  + 5027.099ms   ACK largest=48805 delay=1
+  + 5027.101ms rx 1-RTT pn=19607 len=9
+  + 5027.101ms   ACK largest=48807 delay=0
+  + 5027.108ms tx 1-RTT pn=49343 size=35
+  + 5027.120ms rx 1-RTT pn=19608 len=9
+  + 5027.120ms   ACK largest=48809 delay=1
+  + 5027.122ms rx 1-RTT pn=19609 len=9
+  + 5027.122ms   ACK largest=48812 delay=0
+  + 5027.134ms rx 1-RTT pn=19610 len=9
+  + 5027.134ms   ACK largest=48814 delay=0
+  + 5027.139ms rx 1-RTT pn=19611 len=9
+  + 5027.139ms   ACK largest=48817 delay=1
+  + 5027.149ms rx 1-RTT pn=19612 len=9
+  + 5027.149ms   ACK largest=48819 delay=1
+  + 5027.174ms rx 1-RTT pn=19613 len=9
+  + 5027.174ms   ACK largest=48822 delay=0
+  + 5027.200ms rx 1-RTT pn=19614 len=9
+  + 5027.200ms   ACK largest=48824 delay=0
+  + 5027.206ms rx 1-RTT pn=19615 len=9
+  + 5027.206ms   ACK largest=48826 delay=1
+  + 5027.224ms rx 1-RTT pn=19616 len=9
+  + 5027.224ms   ACK largest=48829 delay=1
+  + 5027.232ms tx 1-RTT pn=49344 size=35
+  + 5027.242ms rx 1-RTT pn=19617 len=9
+  + 5027.243ms   ACK largest=48832 delay=0
+  + 5027.578ms rx 1-RTT pn=19618 len=9
+  + 5027.578ms   ACK largest=48834 delay=0
+  + 5028.089ms rx 1-RTT pn=19619 len=9
+  + 5028.089ms   ACK largest=48836 delay=0
+  + 5028.585ms rx 1-RTT pn=19620 len=9
+  + 5028.585ms   ACK largest=48838 delay=0
+  + 5087.804ms PTO probe space=2
+  + 5087.809ms tx 1-RTT pn=49345 size=36
+  + 5087.829ms tx 1-RTT pn=49346 size=29
+  + 5209.076ms PTO probe space=2
+  + 5209.078ms tx 1-RTT pn=49347 size=36
+  + 5209.097ms tx 1-RTT pn=49348 size=29
+  + 5450.801ms PTO probe space=2
+  + 5450.818ms tx 1-RTT pn=49349 size=36
+  + 5450.903ms tx 1-RTT pn=49350 size=29
+  + 5933.397ms PTO probe space=2
+  + 5933.409ms tx 1-RTT pn=49351 size=36
+  + 5933.472ms tx 1-RTT pn=49352 size=29
+  + 6895.968ms PTO probe space=2
+  + 6895.979ms tx 1-RTT pn=49353 size=36
+  + 6896.028ms tx 1-RTT pn=49354 size=29
+  + 8820.311ms PTO probe space=2
+  + 8820.328ms tx 1-RTT pn=49355 size=36
+  + 8820.414ms tx 1-RTT pn=49356 size=29
+  +10028.402ms close (ours, application) code=0x107
+  +10028.414ms tx CONNECTION_CLOSE pn=49357 space=2
+
+2026-12-22T12:56:20.560Z info  quic: we closed with H3_EXCESSIVE_LOAD (slow read) (seen 2x): connection from [::ffff:127.0.0.1]:49730 (SNI localhost), closed by us: H3_EXCESSIVE_LOAD slow read
+  last 64 events:
+  ... 89172 earlier events
+  + 5027.041ms tx 1-RTT pn=52100 size=35
+  + 5027.054ms rx 1-RTT pn=20653 len=9
+  + 5027.054ms   ACK largest=51575 delay=0
+  + 5027.061ms tx 1-RTT pn=52101 size=35
+  + 5027.074ms rx 1-RTT pn=20654 len=9
+  + 5027.074ms   ACK largest=51578 delay=0
+  + 5027.077ms rx 1-RTT pn=20655 len=9
+  + 5027.077ms   ACK largest=51580 delay=1
+  + 5027.121ms rx 1-RTT pn=20656 len=9
+  + 5027.121ms   ACK largest=51586 delay=0
+  + 5027.130ms rx 1-RTT pn=20657 len=9
+  + 5027.131ms   ACK largest=51588 delay=1
+  + 5027.137ms rx 1-RTT pn=20658 len=9
+  + 5027.138ms   ACK largest=51590 delay=1
+  + 5027.172ms rx 1-RTT pn=20659 len=9
+  + 5027.172ms   ACK largest=51593 delay=0
+  + 5027.174ms rx 1-RTT pn=20660 len=9
+  + 5027.174ms   ACK largest=51595 delay=1
+  + 5027.198ms rx 1-RTT pn=20661 len=9
+  + 5027.198ms   ACK largest=51598 delay=1
+  + 5027.200ms rx 1-RTT pn=20662 len=9
+  + 5027.200ms   ACK largest=51600 delay=1
+  + 5027.207ms tx 1-RTT pn=52102 size=35
+  + 5027.251ms rx 1-RTT pn=20663 len=9
+  + 5027.251ms   ACK largest=51603 delay=1
+  + 5027.255ms rx 1-RTT pn=20664 len=9
+  + 5027.255ms   ACK largest=51605 delay=1
+  + 5027.266ms rx 1-RTT pn=20665 len=9
+  + 5027.266ms   ACK largest=51607 delay=0
+  + 5027.290ms rx 1-RTT pn=20666 len=9
+  + 5027.290ms   ACK largest=51609 delay=0
+  + 5027.300ms rx 1-RTT pn=20667 len=9
+  + 5027.300ms   ACK largest=51611 delay=0
+  + 5027.320ms rx 1-RTT pn=20668 len=9
+  + 5027.320ms   ACK largest=51613 delay=0
+  + 5027.474ms rx 1-RTT pn=20669 len=9
+  + 5027.474ms   ACK largest=51615 delay=0
+  + 5027.484ms rx 1-RTT pn=20670 len=9
+  + 5027.484ms   ACK largest=51617 delay=1
+  + 5027.490ms tx 1-RTT pn=52103 size=35
+  + 5027.501ms rx 1-RTT pn=20671 len=9
+  + 5027.501ms   ACK largest=51619 delay=1
+  + 5027.507ms rx 1-RTT pn=20672 len=9
+  + 5027.507ms   ACK largest=51621 delay=1
+  + 5088.873ms PTO probe space=2
+  + 5088.890ms tx 1-RTT pn=52104 size=1148
+  + 5088.906ms tx 1-RTT pn=52105 size=29
+  + 5210.125ms PTO probe space=2
+  + 5210.133ms tx 1-RTT pn=52106 size=1148
+  + 5210.144ms tx 1-RTT pn=52107 size=29
+  + 5452.109ms PTO probe space=2
+  + 5452.193ms tx 1-RTT pn=52108 size=1148
+  + 5452.277ms tx 1-RTT pn=52109 size=29
+  + 5934.540ms PTO probe space=2
+  + 5934.552ms tx 1-RTT pn=52110 size=1148
+  + 5934.634ms tx 1-RTT pn=52111 size=29
+  + 6897.070ms PTO probe space=2
+  + 6897.081ms tx 1-RTT pn=52112 size=1148
+  + 6897.093ms tx 1-RTT pn=52113 size=29
+  + 8821.651ms PTO probe space=2
+  + 8821.715ms tx 1-RTT pn=52114 size=1148
+  + 8821.783ms tx 1-RTT pn=52115 size=29
+  +10028.400ms close (ours, application) code=0x107
+  +10028.404ms tx CONNECTION_CLOSE pn=52116 space=2
+
+2026-12-22T12:56:20.589Z info  quic: we closed with H3_EXCESSIVE_LOAD (slow read) (seen 3x): connection from [::ffff:127.0.0.1]:47459 (SNI localhost), closed by us: H3_EXCESSIVE_LOAD slow read
+  last 64 events:
+  ... 85403 earlier events
+  + 5032.801ms rx 1-RTT pn=19308 len=9
+  + 5032.801ms   ACK largest=49019 delay=1
+  + 5032.813ms rx 1-RTT pn=19309 len=9
+  + 5032.813ms   ACK largest=49021 delay=1
+  + 5032.840ms tx 1-RTT pn=49372 size=1192
+  + 5032.851ms tx 1-RTT pn=49373 size=1194
+  + 5032.860ms tx 1-RTT pn=49374 size=1194
+  + 5032.873ms tx 1-RTT pn=49375 size=1194
+  + 5032.882ms tx 1-RTT pn=49376 size=1194
+  + 5032.891ms tx 1-RTT pn=49377 size=1194
+  + 5032.900ms tx 1-RTT pn=49378 size=1194
+  + 5032.910ms tx 1-RTT pn=49379 size=1194
+  + 5032.920ms tx 1-RTT pn=49380 size=1194
+  + 5032.932ms tx 1-RTT pn=49381 size=1194
+  + 5032.942ms tx 1-RTT pn=49382 size=1194
+  + 5032.953ms tx 1-RTT pn=49383 size=1194
+  + 5032.962ms tx 1-RTT pn=49384 size=1194
+  + 5032.975ms tx 1-RTT pn=49385 size=1194
+  + 5032.985ms tx 1-RTT pn=49386 size=1194
+  + 5032.996ms tx 1-RTT pn=49387 size=1196
+  + 5033.004ms tx 1-RTT pn=49388 size=1196
+  + 5033.014ms tx 1-RTT pn=49389 size=1196
+  + 5033.023ms tx 1-RTT pn=49390 size=1196
+  + 5033.037ms tx 1-RTT pn=49391 size=1196
+  + 5033.050ms tx 1-RTT pn=49392 size=1196
+  + 5033.063ms tx 1-RTT pn=49393 size=1196
+  + 5033.077ms tx 1-RTT pn=49394 size=1196
+  + 5033.087ms tx 1-RTT pn=49395 size=1196
+  + 5033.099ms tx 1-RTT pn=49396 size=1196
+  + 5033.109ms tx 1-RTT pn=49397 size=1196
+  + 5033.119ms tx 1-RTT pn=49398 size=1196
+  + 5033.131ms tx 1-RTT pn=49399 size=1196
+  + 5033.144ms tx 1-RTT pn=49400 size=1196
+  + 5033.156ms tx 1-RTT pn=49401 size=1196
+  + 5033.168ms tx 1-RTT pn=49402 size=1196
+  + 5033.183ms tx 1-RTT pn=49403 size=1196
+  + 5033.196ms tx 1-RTT pn=49404 size=1196
+  + 5033.208ms tx 1-RTT pn=49405 size=1196
+  + 5033.223ms tx 1-RTT pn=49406 size=1196
+  + 5033.234ms tx 1-RTT pn=49407 size=1196
+  + 5033.245ms tx 1-RTT pn=49408 size=1196
+  + 5033.254ms tx 1-RTT pn=49409 size=1196
+  + 5033.267ms tx 1-RTT pn=49410 size=1196
+  + 5033.280ms tx 1-RTT pn=49411 size=995
+  + 5095.041ms PTO probe space=2
+  + 5095.044ms tx 1-RTT pn=49412 size=1194
+  + 5095.056ms tx 1-RTT pn=49413 size=1194
+  + 5216.633ms PTO probe space=2
+  + 5216.635ms tx 1-RTT pn=49414 size=1194
+  + 5216.649ms tx 1-RTT pn=49415 size=1194
+  + 5459.834ms PTO probe space=2
+  + 5459.853ms tx 1-RTT pn=49416 size=1194
+  + 5459.941ms tx 1-RTT pn=49417 size=1194
+  + 5942.778ms PTO probe space=2
+  + 5942.821ms tx 1-RTT pn=49418 size=1194
+  + 5942.847ms tx 1-RTT pn=49419 size=1194
+  + 6907.112ms PTO probe space=2
+  + 6907.116ms tx 1-RTT pn=49420 size=1194
+  + 6907.132ms tx 1-RTT pn=49421 size=1194
+  + 8835.347ms PTO probe space=2
+  + 8835.367ms tx 1-RTT pn=49422 size=1194
+  + 8835.455ms tx 1-RTT pn=49423 size=1194
+  +10033.966ms close (ours, application) code=0x107
+  +10033.979ms tx CONNECTION_CLOSE pn=49424 space=2
+

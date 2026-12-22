@@ -1,0 +1,9 @@
+2026-12-22T12:53:18.710Z warn  config: site https://localhost:8081: /certs/server.crt: chain not checked: no trusted CA bundle found; set SSL_CERT_FILE
+2026-12-22T12:53:18.716Z info  accepting up to 524160 connections, unlimited per client
+2026-12-22T12:53:18.789Z info  64 worker threads
+2026-12-22T12:53:18.790Z info  listening on port 8080
+2026-12-22T12:53:18.791Z info  listening on port 8081 (TLS)
+2026-12-22T12:53:18.791Z info  listening on port 8081 (QUIC, HTTP/3)
+2026-12-22T12:53:18.791Z info  listening on port 8443 (TLS)
+2026-12-22T12:53:18.791Z info  listening on port 8443 (QUIC, HTTP/3)
+2026-12-22T12:53:18.795Z info  caph 1.2.0 started

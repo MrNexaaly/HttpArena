@@ -1,0 +1,12 @@
+2026-12-22T12:51:58.981Z warn  config: site https://localhost:8081: /certs/server.crt: chain not checked: no trusted CA bundle found; set SSL_CERT_FILE
+2026-12-22T12:51:58.987Z info  accepting up to 524160 connections, unlimited per client
+2026-12-22T12:51:59.046Z info  64 worker threads
+2026-12-22T12:51:59.047Z info  listening on port 8080
+2026-12-22T12:51:59.048Z info  listening on port 8081 (TLS)
+2026-12-22T12:51:59.048Z info  listening on port 8081 (QUIC, HTTP/3)
+2026-12-22T12:51:59.048Z info  listening on port 8443 (TLS)
+2026-12-22T12:51:59.048Z info  listening on port 8443 (QUIC, HTTP/3)
+2026-12-22T12:51:59.052Z info  caph 1.2.0 started
+2026-12-22T12:52:00.057Z info  tls handshake: client closed the connection (seen 1x): from [::ffff:127.0.0.1]:38146: connection closed during TLS handshake
+2026-12-22T12:52:20.338Z info  tls handshake: client closed the connection (seen 2x): from [::ffff:127.0.0.1]:2290: connection closed during TLS handshake
+2026-12-22T12:52:40.644Z info  tls handshake: client closed the connection (seen 3x): from [::ffff:127.0.0.1]:46182: connection closed during TLS handshake
