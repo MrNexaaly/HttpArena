@@ -1,0 +1,15 @@
+{
+    accessLog off
+    httpPort 8080
+    httpsPort 8443
+    maxConnectionsPerClient off
+}
+
+http://localhost:8080, :8080 {
+    serveFiles /static/* /data
+}
+
+https://localhost:8081, https://localhost:8443 {
+    tls /certs/server.crt /certs/server.key
+    serveFiles /static/* /data
+}

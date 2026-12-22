@@ -1,0 +1,17 @@
+{
+  "display_name": "caph",
+  "language": "Rust",
+  "type": "infrastructure",
+  "engine": "caph",
+  "description": "Caph reverse proxy, load balancer, and static file server written in Rust on three runtime crates (tokio, rustls, aws-lc-rs). Thread per core SO_REUSEPORT workers serve /static/* through serveFiles with ready packed .br and .gz sidecars and a bounded per worker file cache that revalidates against disk every second. HTTP/1.1 on :8080, HTTP/1.1 TLS on :8081, and HTTP/2 + HTTP/3 (QUIC) on :8443.",
+  "repo": "https://github.com/Nexaaly/Caph",
+  "website": "https://caphserver.com",
+  "enabled": true,
+  "tests": [
+    "static-tls",
+    "static-h2",
+    "static-h3"
+  ],
+  "resilience": true,
+  "maintainers": ["MrNexaaly"]
+}
