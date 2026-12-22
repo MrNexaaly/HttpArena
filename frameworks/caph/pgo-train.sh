@@ -1,8 +1,9 @@
 #!/bin/sh
 # Two stage Rust PGO training workload for Caph (HttpArena).
-# Exercises HTTP/1.1 plaintext, HTTP/1.1 TLS, HTTP/2, and HTTP/3 (QUIC)
-# static file serving across precompressed (.br/.gz), plain, HEAD, and 304
-# paths using temporary certificates and synthetic assets inside /tmp.
+# Exercises all 8 scored Infrastructure profiles (baseline, limited-conn,
+# json-tls, static-tls, baseline-h2, static-h2, baseline-h3, static-h3) plus
+# /spec compliance routes using temporary certificates, synthetic static assets,
+# and a temporary synthetic /data/dataset.json removed on exit.
 set -eu
 
 if [ "$#" -lt 2 ]; then
@@ -18,6 +19,8 @@ PORT_TLS=19081
 PORT_H23=19443
 CAPH_PID=""
 CHILD_PIDS=""
+CREATED_DATA_DIR=0
+CREATED_DATA_FILE=0
 
 # Isolate loopback training from inherited proxy settings or user curl config.
 unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY ALL_PROXY all_proxy CURL_HOME
@@ -34,13 +37,22 @@ cleanup() {
             i=$((i + 1))
         done
         kill -KILL "$CAPH_PID" 2>/dev/null || true
+        wait "$CAPH_PID" 2>/dev/null || true
     fi
     for cp in $CHILD_PIDS; do
         wait "$cp" 2>/dev/null || true
     done
+    if [ "$CREATED_DATA_FILE" -eq 1 ]; then
+        rm -f /data/dataset.json
+    fi
+    if [ "$CREATED_DATA_DIR" -eq 1 ]; then
+        rmdir /data 2>/dev/null || true
+    fi
     rm -rf "$DIR"
 }
-trap cleanup EXIT INT TERM
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 # Verify required protocol support in build stage curl before starting.
 CURL_VER="$(curl -q -V)"
@@ -55,6 +67,31 @@ esac
 
 mkdir -p "$DIR/data/static" "$DIR/state" "$PROF_DIR"
 rm -f "$PROF_DIR"/caph-pgo-*.profraw
+
+# Create a temporary synthetic 50-item dataset for build-stage training only.
+if [ ! -e /data/dataset.json ]; then
+    if [ ! -d /data ]; then
+        mkdir -p /data
+        CREATED_DATA_DIR=1
+    fi
+    CREATED_DATA_FILE=1
+    {
+        printf '['
+        i=1
+        while [ "$i" -le 50 ]; do
+            [ "$i" -gt 1 ] && printf ','
+            if [ $((i % 2)) -eq 0 ]; then
+                act="true"
+            else
+                act="false"
+            fi
+            printf '{"id":%d,"name":"Item %d","category":"cat%d","price":%d,"quantity":%d,"active":%s,"tags":["fast","web","v%d"],"rating":{"score":%d,"count":%d}}' \
+                "$i" "$i" "$((i % 5))" "$((i * 17 + 50))" "$((i % 9 + 1))" "$act" "$i" "$((i % 50 + 1))" "$((i * 7 + 10))"
+            i=$((i + 1))
+        done
+        printf ']\n'
+    } > /data/dataset.json
+fi
 
 # Generate temporary RSA 2048 self signed end entity certificate matching HttpArena's handshake shape.
 openssl req -x509 -newkey rsa:2048 -nodes \
@@ -107,6 +144,8 @@ for asset in small.css app.js mid.bin big.bin; do
     brotli -k -q 5 -f "$DIR/data/static/$asset"
 done
 
+printf '20' > "$DIR/post20.txt"
+
 cat > "$DIR/Caphfile" <<EOF
 {
     admin $DIR/admin.sock
@@ -120,12 +159,23 @@ cat > "$DIR/Caphfile" <<EOF
     }
 }
 
-http://localhost:$PORT_H1, :$PORT_H1 {
+http://localhost:$PORT_H1, http://127.0.0.1:$PORT_H1, :$PORT_H1 {
+    module /baseline11 /baseline2 /pipeline /spec /spec/* httparena
+    module /json/* httparena_json
     serveFiles /static/* $DIR/data
 }
 
-https://localhost:$PORT_TLS, https://localhost:$PORT_H23 {
-    tls $DIR/server.crt $DIR/server.key
+https://localhost:$PORT_TLS, https://127.0.0.1:$PORT_TLS {
+    tls $DIR/server.crt $DIR/server.key fallback
+    module /baseline11 /baseline2 /pipeline /spec /spec/* httparena
+    module /json/* httparena_json
+    serveFiles /static/* $DIR/data
+}
+
+https://localhost:$PORT_H23, https://127.0.0.1:$PORT_H23 {
+    tls $DIR/server.crt $DIR/server.key fallback
+    module /baseline11 /baseline2 /pipeline /spec /spec/* httparena
+    module /json/* httparena_json
     serveFiles /static/* $DIR/data
 }
 EOF
@@ -185,12 +235,14 @@ if [ "$EFF_CPUS" -le 2 ]; then
     H3_PAR_MAX=32
     H3_BR_REPS=400
     H3_PLAIN_REPS=120
+    H3_BASE_REPS=400
 else
     H2LOAD_THREADS=2
     H3_WORKERS=4
     H3_PAR_MAX=64
     H3_BR_REPS=750
     H3_PLAIN_REPS=200
+    H3_BASE_REPS=750
 fi
 
 PIN_CPUS="$(pick_cpus || true)"
@@ -213,9 +265,9 @@ while [ "$(date +%s)" -le "$DEADLINE" ]; do
         echo "pgo-train: caph exited prematurely during startup" >&2
         exit 1
     fi
-    if curl -q --noproxy '*' -sf --connect-timeout 1 --max-time 2 "http://localhost:$PORT_H1/static/small.css" >/dev/null 2>&1 \
+    if curl -q --noproxy '*' -sf --connect-timeout 1 --max-time 2 "http://localhost:$PORT_H1/baseline11?a=1&b=1" >/dev/null 2>&1 \
         && curl -q --noproxy '*' -sfk --http1.1 --connect-timeout 1 --max-time 2 "https://localhost:$PORT_TLS/static/small.css" >/dev/null 2>&1 \
-        && curl -q --noproxy '*' -sfk --http2 --connect-timeout 1 --max-time 2 "https://localhost:$PORT_H23/static/small.css" >/dev/null 2>&1 \
+        && curl -q --noproxy '*' -sfk --http2 --connect-timeout 1 --max-time 2 "https://localhost:$PORT_H23/baseline2?a=1&b=1" >/dev/null 2>&1 \
         && curl -q --noproxy '*' -sfk --http3-only --connect-timeout 1 --max-time 2 "https://localhost:$PORT_H23/static/small.css" >/dev/null 2>&1; then
         ready=1
         break
@@ -228,12 +280,53 @@ if [ "$ready" -ne 1 ]; then
     exit 1
 fi
 
-# Assert negotiated protocols, precompressed Content-Encoding, and portable ETag capture.
+# Assert negotiated protocols, precompressed Content-Encoding, portable ETag capture, and module contracts.
 H2_VER="$(curl -q --noproxy '*' -sfk --http2 --connect-timeout 3 --max-time 5 -o /dev/null -w '%{http_version}' "https://localhost:$PORT_H23/static/small.css")"
 [ "$H2_VER" = "2" ] || { echo "pgo-train: expected HTTP/2 negotiation, got $H2_VER" >&2; exit 1; }
 
 H3_VER="$(curl -q --noproxy '*' -sfk --http3-only --connect-timeout 3 --max-time 5 -o /dev/null -w '%{http_version}' "https://localhost:$PORT_H23/static/small.css")"
 [ "$H3_VER" = "3" ] || { echo "pgo-train: expected HTTP/3 negotiation, got $H3_VER" >&2; exit 1; }
+
+BASE_GET="$(curl -q --noproxy '*' -sf --connect-timeout 3 --max-time 5 "http://localhost:$PORT_H1/baseline11?a=13&b=42")"
+[ "$BASE_GET" = "55" ] || { echo "pgo-train: expected /baseline11 GET=55, got '$BASE_GET'" >&2; exit 1; }
+
+BASE_POST_CL="$(curl -q --noproxy '*' -sf --connect-timeout 3 --max-time 5 -X POST -H 'Content-Type: text/plain' -d '20' "http://localhost:$PORT_H1/baseline11?a=13&b=42")"
+[ "$BASE_POST_CL" = "75" ] || { echo "pgo-train: expected /baseline11 POST CL=75, got '$BASE_POST_CL'" >&2; exit 1; }
+
+BASE_POST_CH="$(curl -q --noproxy '*' -sf --connect-timeout 3 --max-time 5 -X POST -H 'Content-Type: text/plain' -H 'Transfer-Encoding: chunked' -d '20' "http://localhost:$PORT_H1/baseline11?a=13&b=42")"
+[ "$BASE_POST_CH" = "75" ] || { echo "pgo-train: expected /baseline11 POST chunked=75, got '$BASE_POST_CH'" >&2; exit 1; }
+
+PIPE_GET="$(curl -q --noproxy '*' -sf --connect-timeout 3 --max-time 5 "http://localhost:$PORT_H1/pipeline")"
+[ "$PIPE_GET" = "ok" ] || { echo "pgo-train: expected /pipeline=ok, got '$PIPE_GET'" >&2; exit 1; }
+
+JSON_SANITY="$(curl -q --noproxy '*' -sfk --http1.1 --connect-timeout 3 --max-time 5 "https://localhost:$PORT_TLS/json/10?m=2")"
+case "$JSON_SANITY" in
+    *'],"count":10}') ;;
+    *) echo "pgo-train: unexpected /json/10?m=2 payload" >&2; exit 1 ;;
+esac
+
+SPEC_GET="$(curl -q --noproxy '*' -sf --connect-timeout 3 --max-time 5 "http://localhost:$PORT_H1/spec")"
+[ "$SPEC_GET" = "spec ok" ] || { echo "pgo-train: expected /spec='spec ok', got '$SPEC_GET'" >&2; exit 1; }
+
+SPEC_POST="$(curl -q --noproxy '*' -sf --connect-timeout 3 --max-time 5 -X POST -H 'Content-Type:' --data-binary 'pgo-echo-test' "http://localhost:$PORT_H1/spec")"
+[ "$SPEC_POST" = "pgo-echo-test" ] || { echo "pgo-train: expected /spec POST echo, got '$SPEC_POST'" >&2; exit 1; }
+
+SPEC_OPT="$(curl -q --noproxy '*' -sf --connect-timeout 3 --max-time 5 -X OPTIONS -o /dev/null -w '%{http_code}' "http://localhost:$PORT_H1/spec")"
+[ "$SPEC_OPT" = "200" ] || { echo "pgo-train: expected /spec OPTIONS=200, got '$SPEC_OPT'" >&2; exit 1; }
+
+SPEC_HDRS="$(curl -q --noproxy '*' -sf --connect-timeout 3 --max-time 5 -H 'X-Pgo-Probe: ok' "http://localhost:$PORT_H1/spec/headers")"
+case "$SPEC_HDRS" in
+    *"X-Pgo-Probe: ok"*|*"x-pgo-probe: ok"*) ;;
+    *) echo "pgo-train: /spec/headers did not echo X-Pgo-Probe" >&2; exit 1 ;;
+esac
+
+SPEC_H2_VER="$(curl -q --noproxy '*' -sfk --http2 --connect-timeout 3 --max-time 5 -X POST -H 'Content-Type:' --data-binary 'h2-spec-echo' -o "$DIR/h2-spec-post.out" -w '%{http_version}' "https://localhost:$PORT_H23/spec")"
+SPEC_H2_POST="$(cat "$DIR/h2-spec-post.out")"
+[ "$SPEC_H2_VER" = "2" ] || { echo "pgo-train: expected H2 /spec POST over HTTP/2, got $SPEC_H2_VER" >&2; exit 1; }
+[ "$SPEC_H2_POST" = "h2-spec-echo" ] || { echo "pgo-train: expected H2 /spec POST echo, got '$SPEC_H2_POST'" >&2; exit 1; }
+
+SPEC_H2_IP="$(curl -q --noproxy '*' -sfk --http2 --connect-timeout 3 --max-time 5 "https://127.0.0.1:$PORT_H23/spec")"
+[ "$SPEC_H2_IP" = "spec ok" ] || { echo "pgo-train: expected H2 127.0.0.1 /spec='spec ok', got '$SPEC_H2_IP'" >&2; exit 1; }
 
 curl -q --noproxy '*' -sfk --http1.1 --connect-timeout 3 --max-time 5 -D "$DIR/head-br.txt" -o /dev/null \
     -H 'Accept-Encoding: br;q=1, gzip;q=0.8' "https://localhost:$PORT_TLS/static/app.js"
@@ -270,7 +363,7 @@ run_h2load() {
     req_line="$(grep '^requests:' "$out" | head -n 1 || true)"
     status_line="$(grep '^status codes:' "$out" | head -n 1 || true)"
     case "$req_line" in
-        *"0 failed, 0 errored, 0 timeout"*) ;;
+        *", 0 failed, 0 errored, 0 timeout"*) ;;
         *)
             echo "pgo-train: h2load had errors on $label: $req_line" >&2
             cat "$out" >&2
@@ -314,12 +407,41 @@ write_single_url_cfg() {
     done >> "$out"
 }
 
-# 1. Plaintext HTTP/1.1 warmup (:8080 readiness/resilience path)
-run_h2load "h1-plain" --h1 -t"$H2LOAD_THREADS" -c16 -D1 -H "Accept-Encoding: br;q=1, gzip;q=0.8" \
+# 1. Baseline & limited-conn (HTTP/1.1 plaintext on :PORT_H1)
+run_h2load "h1-baseline-get" --h1 -t"$H2LOAD_THREADS" -c32 -D2 \
+    "http://localhost:$PORT_H1/baseline11?a=13&b=42" \
+    "http://localhost:$PORT_H1/baseline11?a=100&b=200"
+
+run_h2load "h1-baseline-post-cl" --h1 -t"$H2LOAD_THREADS" -c32 -D1 \
+    -d "$DIR/post20.txt" -H "Content-Type: text/plain" \
+    "http://localhost:$PORT_H1/baseline11?a=13&b=42"
+
+write_single_url_cfg "$DIR/h1-post-chunked.cfg" "http://localhost:$PORT_H1/baseline11?a=13&b=42" 256
+timeout 30 curl -q --noproxy '*' -sf --http1.1 --connect-timeout 5 --max-time 20 \
+    -Z --parallel-max 32 -X POST -H "Content-Type: text/plain" -H "Transfer-Encoding: chunked" \
+    -d "20" -K "$DIR/h1-post-chunked.cfg" >/dev/null
+echo "pgo-train: h1-baseline-post-chunked -> 256 requests completed"
+
+run_h2load "h1-pipeline" --h1 -t"$H2LOAD_THREADS" -c16 -D1 \
+    "http://localhost:$PORT_H1/pipeline"
+
+write_single_url_cfg "$DIR/h1-limited-conn.cfg" "http://localhost:$PORT_H1/baseline11?a=13&b=42" 256
+timeout 30 curl -q --noproxy '*' -sf --http1.1 --connect-timeout 5 --max-time 20 \
+    -Z --parallel-max 32 -H "Connection: close" -K "$DIR/h1-limited-conn.cfg" >/dev/null
+echo "pgo-train: h1-limited-conn -> 256 Connection: close requests completed"
+
+# Plaintext HTTP/1.1 static warmup
+run_h2load "h1-plain-static" --h1 -t"$H2LOAD_THREADS" -c16 -D1 -H "Accept-Encoding: br;q=1, gzip;q=0.8" \
     "http://localhost:$PORT_H1/static/small.css" \
     "http://localhost:$PORT_H1/static/app.js"
 
-# 2. HTTP/1.1 TLS (static-tls): br/gzip sidecars, plain, gzip only, HEAD, 304
+# 2. HTTP/1.1 TLS (json-tls and static-tls on :PORT_TLS)
+run_h2load "h1-tls-json" --h1 -t"$H2LOAD_THREADS" -c32 -D2 \
+    "https://localhost:$PORT_TLS/json/1?m=3" \
+    "https://localhost:$PORT_TLS/json/10?m=2" \
+    "https://localhost:$PORT_TLS/json/25?m=4" \
+    "https://localhost:$PORT_TLS/json/50?m=6"
+
 run_h2load "h1-tls-br" --h1 -t"$H2LOAD_THREADS" -c32 -D2 -H "Accept-Encoding: br;q=1, gzip;q=0.8" \
     "https://localhost:$PORT_TLS/static/small.css" \
     "https://localhost:$PORT_TLS/static/app.js" \
@@ -352,7 +474,11 @@ timeout 30 curl -q --noproxy '*' -sfk --http1.1 --connect-timeout 5 --max-time 2
     -Z --parallel-max 32 -H "If-None-Match: $ETAG_PLAIN" \
     -K "$DIR/h1-304-plain.cfg" >/dev/null
 
-# 3. HTTP/2 (static-h2): multiplexed -m 64 with br/gzip sidecars, plain, gzip only, HEAD, 304
+# 3. HTTP/2 (baseline-h2 and static-h2 on :PORT_H23)
+run_h2load "h2-baseline" -t"$H2LOAD_THREADS" -c16 -m64 -D2 \
+    "https://localhost:$PORT_H23/baseline2?a=1&b=1" \
+    "https://localhost:$PORT_H23/baseline2?a=13&b=42"
+
 run_h2load "h2-br" -t"$H2LOAD_THREADS" -c16 -m64 -D2 -H "Accept-Encoding: br;q=1, gzip;q=0.8" \
     "https://localhost:$PORT_H23/static/small.css" \
     "https://localhost:$PORT_H23/static/app.js" \
@@ -380,13 +506,27 @@ timeout 30 curl -q --noproxy '*' -sfk --http2 --connect-timeout 5 --max-time 20 
     -Z --parallel-max 32 -H "Accept-Encoding: br;q=1, gzip;q=0.8" -H "If-None-Match: $ETAG_BR" \
     -K "$DIR/h2-304-br.cfg" >/dev/null
 
-# 4. HTTP/3 over QUIC (static-h3): parallel multiplexed requests across small/16KiB/64KiB
-# assets so caph_quic GSO, caph_http::h3, caph_http::qpack, and caph_proxy::h3 get hot counts.
+# 4. HTTP/3 over QUIC (baseline-h3 and static-h3 on :PORT_H23)
+write_single_url_cfg "$DIR/h3-base.cfg" "https://localhost:$PORT_H23/baseline2?a=1&b=1" "$H3_BASE_REPS"
 write_url_cfg "$DIR/h3-br.cfg" "https://localhost:$PORT_H23" "$H3_BR_REPS"
 write_url_cfg "$DIR/h3-plain.cfg" "https://localhost:$PORT_H23" "$H3_PLAIN_REPS"
 write_url_cfg "$DIR/h3-gz.cfg" "https://localhost:$PORT_H23" 150
 write_url_cfg "$DIR/h3-head.cfg" "https://localhost:$PORT_H23" 60
 write_single_url_cfg "$DIR/h3-304-br.cfg" "https://localhost:$PORT_H23/static/app.js" 64
+
+CHILD_PIDS=""
+w=0
+while [ "$w" -lt "$H3_WORKERS" ]; do
+    timeout 60 curl -q --noproxy '*' -sfk --http3-only --connect-timeout 5 --max-time 20 \
+        -Z --parallel-max "$H3_PAR_MAX" -K "$DIR/h3-base.cfg" >/dev/null &
+    CHILD_PIDS="$CHILD_PIDS $!"
+    w=$((w + 1))
+done
+for p in $CHILD_PIDS; do
+    wait "$p"
+done
+CHILD_PIDS=""
+echo "pgo-train: h3-baseline -> $((H3_WORKERS * H3_BASE_REPS)) requests completed"
 
 CHILD_PIDS=""
 w=0

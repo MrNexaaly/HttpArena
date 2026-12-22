@@ -1,5 +1,5 @@
 ARG RUST_VERSION=1.98-trixie
-ARG CAPH_REF=73ebbf03a0371851ba8e35acdd8d09eb8f6366eb
+ARG CAPH_REF=f3b6965b9ed041398e8c51067ed6875a77f83a2b
 
 FROM rust:${RUST_VERSION} AS build
 ARG CAPH_REF
@@ -10,6 +10,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     rustup component add llvm-tools
 
 WORKDIR /src
+COPY module /module
 COPY pgo-train.sh /tmp/pgo-train.sh
 
 RUN git init && \
@@ -19,16 +20,19 @@ RUN git init && \
     HOST_TRIPLE="$(rustc -vV | sed -n 's/^host: //p')" && \
     LLVM_PROFDATA="$(rustc --print sysroot)/lib/rustlib/${HOST_TRIPLE}/bin/llvm-profdata" && \
     rustc -V && curl --version | head -n 2 && h2load --version && brotli --version && \
+    cargo fetch --locked --manifest-path /src/Cargo.toml && \
+    cp /src/Cargo.lock /module/Cargo.lock && \
+    cargo test --offline --manifest-path /module/Cargo.toml && \
     CFLAGS="-O3 -march=native" \
     RUSTFLAGS="-C target-cpu=native -C profile-generate=/tmp/pgo-data" \
-      cargo build --release --locked --target "${HOST_TRIPLE}" --bin caph && \
-    sh /tmp/pgo-train.sh "/src/target/${HOST_TRIPLE}/release/caph" /tmp/pgo-data && \
+      cargo build --release --locked --offline --manifest-path /module/Cargo.toml --target "${HOST_TRIPLE}" --bin caph-httparena && \
+    sh /tmp/pgo-train.sh "/module/target/${HOST_TRIPLE}/release/caph-httparena" /tmp/pgo-data && \
     "$LLVM_PROFDATA" merge -o /tmp/pgo.profdata /tmp/pgo-data/caph-pgo-*.profraw && \
     "$LLVM_PROFDATA" show --topn=25 /tmp/pgo.profdata && \
     CFLAGS="-O3 -march=native" \
     RUSTFLAGS="-C target-cpu=native -C profile-use=/tmp/pgo.profdata" \
-      cargo build --release --locked --target "${HOST_TRIPLE}" --bin caph && \
-    cp "/src/target/${HOST_TRIPLE}/release/caph" /src/caph && \
+      cargo build --release --locked --offline --manifest-path /module/Cargo.toml --target "${HOST_TRIPLE}" --bin caph-httparena && \
+    cp "/module/target/${HOST_TRIPLE}/release/caph-httparena" /src/caph && \
     strip /src/caph && \
     rm -rf /tmp/pgo-data /tmp/pgo.profdata /tmp/pgo-train.sh
 
@@ -36,7 +40,10 @@ FROM debian:trixie-slim
 
 COPY --from=build /src/caph /usr/local/bin/caph
 COPY Caphfile /etc/caph/Caphfile
+COPY Caphfile.tls /etc/caph/Caphfile.tls
+COPY start.sh /usr/local/bin/start.sh
+RUN chmod 0755 /usr/local/bin/start.sh
 
-EXPOSE 8080 8081 8443/tcp 8443/udp
+EXPOSE 8080 8081 8443/tcp 8443/udp 9000
 
-CMD ["/usr/local/bin/caph", "run", "--config", "/etc/caph/Caphfile"]
+CMD ["/usr/local/bin/start.sh"]

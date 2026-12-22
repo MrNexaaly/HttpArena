@@ -5,35 +5,46 @@
 ## Architecture and fast paths
 
 * Thread per core `SO_REUSEPORT` TCP workers and per worker `SO_REUSEPORT` QUIC UDP reactors run on one `current_thread` Tokio runtime per available CPU (no runtime OS CPU pinning).
-* Preformatted HTTP/1.1 static fast paths and inline HTTP/2 (stateless HPACK) and HTTP/3 (stateless QPACK) static fast paths answer cached `GET` and `HEAD` requests directly without per request task spawns.
+* Preformatted HTTP/1.1 static fast paths and inline HTTP/2 (stateless HPACK) and HTTP/3 (stateless QPACK) fast paths serve both cached `serveFiles` assets and in process `Module` handlers directly on worker pooled scratch buffers without per request task spawns.
 * The QUIC UDP reactor batches reads with `recvmmsg`, transmits paced bursts with `sendmmsg` and `UDP_SEGMENT` GSO, streams cached `Arc<[u8]>` bodies with zero copy via `Connection::write_shared`, and runs RFC 8899 DPLPMTUD with automatic fallback on `EMSGSIZE` or unsupported offload.
+
+## In process Rust modules
+
+`module/` is a zero external dependency wrapper crate (`caph-httparena`) that depends only on Caph's local `caph` and `caph-proxy` crates, registers two `caph_proxy::Module` implementations via `ModuleRegistry`, and hands off to `caph::main_with_modules`:
+
+* `httparena`: answers `/pipeline` (`GET`/`HEAD` `"ok"`), `/baseline11`, `/baseline2` (`GET`/`HEAD`/`POST`, summing integer query parameters and optional `POST` body integers into the worker's recycled response buffer), `/spec` (`GET`, `HEAD`, `OPTIONS`, `POST` byte exact echo), and `/spec/headers` (`GET`, `POST` header echo) behind the exact same parsers, listeners, and inline fast paths.
+* `httparena_json`: parses `/data/dataset.json` once at startup into typed Rust fields (never pre serialized JSON text) and serializes `{"items":[...],"count":N}` freshly per request for `GET`/`HEAD` `/json/{count}?m={multiplier}` with computed `total = price * quantity * m`.
+
+Static assets under `/static/*` remain served by Caph's native `serveFiles` handler with ready packed `.zst`, `.br`, and `.gz` sidecars and a bounded per worker file cache that revalidates `(dev, ino, len, mtime, ctime)` on demand after one second.
 
 ## Configuration
 
-This entry runs stock Caph from `Caphfile` with no custom benchmark handler module:
-
 * `accessLog off`: disables per request JSON access logs during benchmarks.
-* `httpPort 8080` and `httpsPort 8443`: binds only the arena ports (`:8080` plaintext HTTP/1.1 for readiness and resilience probes, `:8081` HTTP/1.1 over TLS, and `:8443` HTTP/2 over TCP and HTTP/3 over QUIC) without opening port 80.
+* `httpPort 8080` and `httpsPort 8443`: binds only the arena ports (`:8080` plaintext HTTP/1.1, `:8081` HTTP/1.1 over TLS, `:8443` HTTP/2 over TCP and HTTP/3 over QUIC, and `:9000` live reloading TLS when `/certs-tls` is mounted) without opening port 80.
 * `maxConnectionsPerClient off`: disables the default 512 per IP connection cap so all load generator connections from `localhost` are admitted while `maxConnections auto` still guards open file descriptors.
-* `serveFiles /static/* /data`: serves `/data/static/*` directly from the mounted volume using Caph's native static file handler, ready packed `.zst`/`.br`/`.gz` sidecars, and a bounded per worker file cache that revalidates `(dev, ino, len, mtime, ctime)` on demand after one second (with a bounded two second stale window during background revalidation).
+* `tls ... fallback`: serves the mounted certificate for both SNI and no SNI TLS handshakes, and `start.sh` switches to `Caphfile.tls` automatically whenever `/certs-tls/server.crt` and `/certs-tls/server.key` are mounted for the opt in `tls_check` rotation probes on `:9000`.
 
 ## Build
 
-* Pinned upstream commit (`CAPH_REF`) built on `rust:1.98-trixie` and packaged into `debian:trixie-slim` containing only the stripped `caph` binary and `Caphfile`.
+* Pinned upstream commit (`CAPH_REF`) built on `rust:1.98-trixie` with locked upstream dependency fetching (`cargo fetch --locked` from `/src/Cargo.toml`, copying `/src/Cargo.lock` into `/module` before running `cargo test --offline` and both `cargo build --release --locked --offline` PGO passes with zero external crate downloads), packaged into `debian:trixie-slim` containing only the stripped `caph` binary, `Caphfile`, `Caphfile.tls`, and `start.sh`.
 * Compiled with `RUSTFLAGS="-C target-cpu=native"` and `CFLAGS="-O3 -march=native"` for the benchmark host CPU, so the image must be built on a CPU compatible with the execution host.
-* Two stage Rust PGO (`-C profile-generate` and `-C profile-use` with explicit `--target`, matching fat LTO, and `llvm-tools` `llvm-profdata`): `pgo-train.sh` pins the instrumented training server to at most two CPUs via `taskset` during the build stage and exercises HTTP/1.1 TLS, HTTP/2, and HTTP/3 (QUIC) against temporary self signed certificates and synthetic static assets under `/tmp` before compiling the final binary. No training assets, certificates, or build tools are copied into the runtime image.
+* Two stage Rust PGO (`-C profile-generate` and `-C profile-use` with explicit `--target`, matching fat LTO, and `llvm-tools` `llvm-profdata`): `pgo-train.sh` pins the instrumented training server to at most two CPUs via `taskset` during the build stage and exercises all eight scored profiles against temporary self signed certificates, synthetic static assets under `/tmp`, and a temporary synthetic dataset removed on exit. No training assets, certificates, or build tools are copied into the runtime image.
 
-## Profiles
+## Profiles and verification tracks
 
-* `static-tls` (port 8081, HTTP/1.1 over TLS 1.3)
-* `static-h2` (port 8443, HTTP/2 over TLS 1.3)
-* `static-h3` (port 8443/udp, HTTP/3 over QUIC)
-* `resilience` (adversarial slow, parser, TLS, and descriptor exhaustion attacks)
+* `baseline` and `limited-conn` (port 8080, HTTP/1.1)
+* `json-tls` and `static-tls` (port 8081, HTTP/1.1 over TLS 1.3)
+* `baseline-h2` and `static-h2` (port 8443, HTTP/2 over TLS 1.3)
+* `baseline-h3` and `static-h3` (port 8443/udp, HTTP/3 over QUIC)
+* `spec`: `h1`, `h2`, and `h3` protocol compliance suites
+* `resilience`: adversarial slow, parser, TLS, and descriptor exhaustion attacks
+* `tls_check`: live certificate rotation, SNI, session resumption, `close_notify`, and vulnerability scan on port 9000
 
 ## Running locally
 
 ```bash
 ./scripts/validate.sh caph
-./scripts/benchmark.sh caph static-tls,static-h2,static-h3
+./scripts/spec.sh caph
+./scripts/benchmark.sh caph baseline,limited-conn,json-tls,static-tls,baseline-h2,static-h2,baseline-h3,static-h3
 ./scripts/resilience.sh caph
 ```
