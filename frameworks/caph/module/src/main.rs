@@ -130,23 +130,6 @@ impl Module for HttpArenaBaseline {
     }
 
     fn handle(&self, req: &ModuleRequest<'_>, resp: &mut ModuleResponse) {
-        if req.path.eq_ignore_ascii_case(b"/pipeline") {
-            match req.method {
-                b"GET" | b"HEAD" => {
-                    resp.set_status(200);
-                    resp.set_content_type(b"text/plain");
-                    resp.set_body(b"ok");
-                }
-                _ => {
-                    resp.set_status(405);
-                    resp.set_content_type(b"text/plain");
-                    resp.push_header(b"Allow", b"GET, HEAD");
-                    resp.set_body(b"Method Not Allowed");
-                }
-            }
-            return;
-        }
-
         if req.path.eq_ignore_ascii_case(b"/baseline11")
             || req.path.eq_ignore_ascii_case(b"/baseline2")
         {
@@ -168,6 +151,23 @@ impl Module for HttpArenaBaseline {
                     resp.set_status(405);
                     resp.set_content_type(b"text/plain");
                     resp.push_header(b"Allow", b"GET, HEAD, POST");
+                    resp.set_body(b"Method Not Allowed");
+                }
+            }
+            return;
+        }
+
+        if req.path.eq_ignore_ascii_case(b"/pipeline") {
+            match req.method {
+                b"GET" | b"HEAD" => {
+                    resp.set_status(200);
+                    resp.set_content_type(b"text/plain");
+                    resp.set_body(b"ok");
+                }
+                _ => {
+                    resp.set_status(405);
+                    resp.set_content_type(b"text/plain");
+                    resp.push_header(b"Allow", b"GET, HEAD");
                     resp.set_body(b"Method Not Allowed");
                 }
             }

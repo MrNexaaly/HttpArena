@@ -3,6 +3,10 @@
     httpPort 8080
     httpsPort 8443
     maxConnectionsPerClient off
+    http2 {
+        altSvc off
+        contentLength minimal
+    }
 }
 
 http://localhost:8080, http://127.0.0.1:8080, :8080 {

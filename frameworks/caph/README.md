@@ -4,8 +4,8 @@
 
 ## Architecture and fast paths
 
-* Thread per core `SO_REUSEPORT` TCP workers and per worker `SO_REUSEPORT` QUIC UDP reactors run on one `current_thread` Tokio runtime per available CPU (no runtime OS CPU pinning).
-* Preformatted HTTP/1.1 static fast paths with a worker local front cache and inline HTTP/2 (dynamic HPACK with vectored output and credit scheduling) and HTTP/3 (static QPACK with inline storage) fast paths serve both cached `serveFiles` assets and in process `Module` handlers directly on worker pooled scratch buffers without per request task spawns.
+* Thread per core `SO_REUSEPORT` TCP workers with admission time one hop TCP connection balancing and two stage per worker TLS admission control, plus per worker `SO_REUSEPORT` QUIC UDP reactors on one `current_thread` Tokio runtime per available CPU (no runtime OS CPU pinning).
+* Preformatted HTTP/1.1 static fast paths with a worker local front cache, coalesced small scalar responses, transactional zero copy buffered length and chunked request bodies, and lazy quiet timers, alongside inline HTTP/2 (dynamic HPACK for both module and cached static responses, 128 KiB TLS write aggregation with 64 slice vectored flush, connection local route memo and indexed plan replay, and runnable vs window blocked round robin scheduling) and HTTP/3 (static QPACK with inline storage) fast paths that serve both cached `serveFiles` assets and in process `Module` handlers directly on worker pooled scratch buffers without per request task spawns.
 * The QUIC UDP reactor batches reads with `recvmmsg`, transmits paced bursts with `sendmmsg` and `UDP_SEGMENT` GSO, streams cached `Arc<[u8]>` bodies with zero copy via `Connection::write_shared`, and runs RFC 8899 DPLPMTUD with automatic fallback on `EMSGSIZE` or unsupported offload.
 
 ## In process Rust modules
@@ -22,6 +22,7 @@ Static assets under `/static/*` remain served by Caph's native `serveFiles` hand
 * `accessLog off`: disables per request JSON access logs during benchmarks.
 * `httpPort 8080` and `httpsPort 8443`: binds only the arena ports (`:8080` plaintext HTTP/1.1, `:8081` HTTP/1.1 over TLS, `:8443` HTTP/2 over TCP and HTTP/3 over QUIC, and `:9000` live reloading TLS when `/certs-tls` is mounted) without opening port 80.
 * `maxConnectionsPerClient off`: disables the default 512 per IP connection cap so all load generator connections from `localhost` are admitted while `maxConnections auto` still guards open file descriptors.
+* `http2 { altSvc off; contentLength minimal; }`: opts into RFC 9113 stream framed HTTP/2 responses without repeating `Alt-Svc` headers on port 8443 while keeping `Content-Length` on `HEAD`, `205`, `206`, and empty bodies and keeping `Date` and `Content-Type` on every response.
 * `tls ... fallback`: serves the mounted certificate for both SNI and no SNI TLS handshakes, and `start.sh` switches to `Caphfile.tls` automatically whenever `/certs-tls/server.crt` and `/certs-tls/server.key` are mounted for the opt in `tls_check` rotation probes on `:9000`.
 
 ## Build

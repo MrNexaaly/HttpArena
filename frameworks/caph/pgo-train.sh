@@ -154,6 +154,10 @@ cat > "$DIR/Caphfile" <<EOF
     httpPort $PORT_H1
     httpsPort $PORT_H23
     maxConnectionsPerClient off
+    http2 {
+        altSvc off
+        contentLength minimal
+    }
     timeouts {
         grace 2s
     }
@@ -412,15 +416,15 @@ run_h2load "h1-baseline-get" --h1 -t"$H2LOAD_THREADS" -c32 -D2 \
     "http://localhost:$PORT_H1/baseline11?a=13&b=42" \
     "http://localhost:$PORT_H1/baseline11?a=100&b=200"
 
-run_h2load "h1-baseline-post-cl" --h1 -t"$H2LOAD_THREADS" -c32 -D1 \
+run_h2load "h1-baseline-post-cl" --h1 -t"$H2LOAD_THREADS" -c32 -D2 \
     -d "$DIR/post20.txt" -H "Content-Type: text/plain" \
     "http://localhost:$PORT_H1/baseline11?a=13&b=42"
 
-write_single_url_cfg "$DIR/h1-post-chunked.cfg" "http://localhost:$PORT_H1/baseline11?a=13&b=42" 256
+write_single_url_cfg "$DIR/h1-post-chunked.cfg" "http://localhost:$PORT_H1/baseline11?a=13&b=42" 2048
 timeout 30 curl -q --noproxy '*' -sf --http1.1 --connect-timeout 5 --max-time 20 \
     -Z --parallel-max 32 -X POST -H "Content-Type: text/plain" -H "Transfer-Encoding: chunked" \
     -d "20" -K "$DIR/h1-post-chunked.cfg" >/dev/null
-echo "pgo-train: h1-baseline-post-chunked -> 256 requests completed"
+echo "pgo-train: h1-baseline-post-chunked -> 2048 requests completed"
 
 run_h2load "h1-pipeline" --h1 -t"$H2LOAD_THREADS" -c16 -D1 \
     "http://localhost:$PORT_H1/pipeline"
