@@ -1,0 +1,40 @@
+{
+  "framework": "caph",
+  "dir": "caph",
+  "suites": {
+    "h1": {
+      "tool": "http11probe",
+      "version": "d91311d",
+      "passed": 170,
+      "total": 170,
+      "warnings": 10,
+      "failed": []
+    },
+    "h2": {
+      "tool": "h2spec",
+      "version": "2.6.0",
+      "passed": 146,
+      "total": 146,
+      "failed": [],
+      "listeners": {
+        "tls": {
+          "passed": 146,
+          "total": 146,
+          "failed": []
+        }
+      }
+    },
+    "h3": {
+      "tool": "h3spec",
+      "version": "v0.1.15",
+      "passed": 84,
+      "total": 85,
+      "failed": [
+        {
+          "id": "QUIC servers MUST send missing_extension TLS alert if only the draft quic_transport_parameters extension (0xffa5) is included [TLS 8.2]",
+          "got": "did not get expected exception: QUICException"
+        }
+      ]
+    }
+  }
+}
