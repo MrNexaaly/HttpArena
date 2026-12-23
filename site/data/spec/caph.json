@@ -27,14 +27,9 @@
     "h3": {
       "tool": "h3spec",
       "version": "v0.1.15",
-      "passed": 84,
+      "passed": 85,
       "total": 85,
-      "failed": [
-        {
-          "id": "QUIC servers MUST send missing_extension TLS alert if only the draft quic_transport_parameters extension (0xffa5) is included [TLS 8.2]",
-          "got": "did not get expected exception: QUICException"
-        }
-      ]
+      "failed": []
     }
   }
 }
