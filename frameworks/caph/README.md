@@ -5,7 +5,7 @@
 ## Architecture and fast paths
 
 * Thread per core `SO_REUSEPORT` TCP workers and per worker `SO_REUSEPORT` QUIC UDP reactors run on one `current_thread` Tokio runtime per available CPU (no runtime OS CPU pinning).
-* Preformatted HTTP/1.1 static fast paths and inline HTTP/2 (stateless HPACK) and HTTP/3 (stateless QPACK) fast paths serve both cached `serveFiles` assets and in process `Module` handlers directly on worker pooled scratch buffers without per request task spawns.
+* Preformatted HTTP/1.1 static fast paths with a worker local front cache and inline HTTP/2 (dynamic HPACK with vectored output and credit scheduling) and HTTP/3 (static QPACK with inline storage) fast paths serve both cached `serveFiles` assets and in process `Module` handlers directly on worker pooled scratch buffers without per request task spawns.
 * The QUIC UDP reactor batches reads with `recvmmsg`, transmits paced bursts with `sendmmsg` and `UDP_SEGMENT` GSO, streams cached `Arc<[u8]>` bodies with zero copy via `Connection::write_shared`, and runs RFC 8899 DPLPMTUD with automatic fallback on `EMSGSIZE` or unsupported offload.
 
 ## In process Rust modules
