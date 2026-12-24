@@ -164,21 +164,24 @@ cat > "$DIR/Caphfile" <<EOF
 }
 
 http://localhost:$PORT_H1, http://127.0.0.1:$PORT_H1, :$PORT_H1 {
-    module /baseline11 /baseline2 /pipeline /spec /spec/* httparena
+    module /baseline11 /baseline2 /pipeline /spec httparena
+    module /spec/headers httparena_headers
     module /json/* httparena_json
     serveFiles /static/* $DIR/data
 }
 
 https://localhost:$PORT_TLS, https://127.0.0.1:$PORT_TLS {
     tls $DIR/server.crt $DIR/server.key fallback
-    module /baseline11 /baseline2 /pipeline /spec /spec/* httparena
+    module /baseline11 /baseline2 /pipeline /spec httparena
+    module /spec/headers httparena_headers
     module /json/* httparena_json
     serveFiles /static/* $DIR/data
 }
 
 https://localhost:$PORT_H23, https://127.0.0.1:$PORT_H23 {
     tls $DIR/server.crt $DIR/server.key fallback
-    module /baseline11 /baseline2 /pipeline /spec /spec/* httparena
+    module /baseline11 /baseline2 /pipeline /spec httparena
+    module /spec/headers httparena_headers
     module /json/* httparena_json
     serveFiles /static/* $DIR/data
 }
@@ -235,6 +238,7 @@ pick_cpus() {
 EFF_CPUS="$(effective_cpus)"
 if [ "$EFF_CPUS" -le 2 ]; then
     H2LOAD_THREADS=1
+    H1_CHUNKED_REPS=4000
     H3_WORKERS=2
     H3_PAR_MAX=32
     H3_BR_REPS=400
@@ -242,6 +246,7 @@ if [ "$EFF_CPUS" -le 2 ]; then
     H3_BASE_REPS=400
 else
     H2LOAD_THREADS=2
+    H1_CHUNKED_REPS=6000
     H3_WORKERS=4
     H3_PAR_MAX=64
     H3_BR_REPS=750
@@ -412,19 +417,29 @@ write_single_url_cfg() {
 }
 
 # 1. Baseline & limited-conn (HTTP/1.1 plaintext on :PORT_H1)
-run_h2load "h1-baseline-get" --h1 -t"$H2LOAD_THREADS" -c32 -D2 \
+run_h2load "h1-baseline-get" --h1 -t"$H2LOAD_THREADS" -c32 -D1 \
     "http://localhost:$PORT_H1/baseline11?a=13&b=42" \
     "http://localhost:$PORT_H1/baseline11?a=100&b=200"
 
-run_h2load "h1-baseline-post-cl" --h1 -t"$H2LOAD_THREADS" -c32 -D2 \
+run_h2load "h1-baseline-post-cl" --h1 -t"$H2LOAD_THREADS" -c32 -D1 \
     -d "$DIR/post20.txt" -H "Content-Type: text/plain" \
     "http://localhost:$PORT_H1/baseline11?a=13&b=42"
 
-write_single_url_cfg "$DIR/h1-post-chunked.cfg" "http://localhost:$PORT_H1/baseline11?a=13&b=42" 2048
-timeout 30 curl -q --noproxy '*' -sf --http1.1 --connect-timeout 5 --max-time 20 \
-    -Z --parallel-max 32 -X POST -H "Content-Type: text/plain" -H "Transfer-Encoding: chunked" \
-    -d "20" -K "$DIR/h1-post-chunked.cfg" >/dev/null
-echo "pgo-train: h1-baseline-post-chunked -> 2048 requests completed"
+write_single_url_cfg "$DIR/h1-post-chunked.cfg" "http://localhost:$PORT_H1/baseline11?a=13&b=42" "$H1_CHUNKED_REPS"
+CHILD_PIDS=""
+w=0
+while [ "$w" -lt "$H3_WORKERS" ]; do
+    timeout 45 curl -q --noproxy '*' -sf --http1.1 --connect-timeout 5 --max-time 30 \
+        -Z --parallel-max 32 -X POST -H "Content-Type: text/plain" -H "Transfer-Encoding: chunked" \
+        -d "20" -K "$DIR/h1-post-chunked.cfg" >/dev/null &
+    CHILD_PIDS="$CHILD_PIDS $!"
+    w=$((w + 1))
+done
+for p in $CHILD_PIDS; do
+    wait "$p"
+done
+CHILD_PIDS=""
+echo "pgo-train: h1-baseline-post-chunked -> $((H3_WORKERS * H1_CHUNKED_REPS)) requests completed"
 
 run_h2load "h1-pipeline" --h1 -t"$H2LOAD_THREADS" -c16 -D1 \
     "http://localhost:$PORT_H1/pipeline"
@@ -479,11 +494,11 @@ timeout 30 curl -q --noproxy '*' -sfk --http1.1 --connect-timeout 5 --max-time 2
     -K "$DIR/h1-304-plain.cfg" >/dev/null
 
 # 3. HTTP/2 (baseline-h2 and static-h2 on :PORT_H23)
-run_h2load "h2-baseline" -t"$H2LOAD_THREADS" -c16 -m64 -D2 \
+run_h2load "h2-baseline" -t"$H2LOAD_THREADS" -c16 -m100 -D2 \
     "https://localhost:$PORT_H23/baseline2?a=1&b=1" \
     "https://localhost:$PORT_H23/baseline2?a=13&b=42"
 
-run_h2load "h2-br" -t"$H2LOAD_THREADS" -c16 -m64 -D2 -H "Accept-Encoding: br;q=1, gzip;q=0.8" \
+run_h2load "h2-br" -t"$H2LOAD_THREADS" -c16 -m32 -D2 -H "Accept-Encoding: br;q=1, gzip;q=0.8" \
     "https://localhost:$PORT_H23/static/small.css" \
     "https://localhost:$PORT_H23/static/app.js" \
     "https://localhost:$PORT_H23/static/mid.bin" \

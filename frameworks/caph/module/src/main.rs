@@ -109,13 +109,18 @@ fn parse_json_count(path: &[u8], max_len: usize) -> Option<usize> {
     (1..=max_len).contains(&val).then_some(val)
 }
 
-/// Handles `/baseline11`, `/baseline2`, `/pipeline`, `/spec`, and `/spec/headers`
-/// behind the exact same Caph parser, listener, and module pipeline.
+/// Handles `/baseline11`, `/baseline2`, `/pipeline`, and `/spec` behind the
+/// exact same Caph parser, listener, and module pipeline.
 struct HttpArenaBaseline;
 
 impl Module for HttpArenaBaseline {
     #[inline]
     fn needs_headers(&self) -> bool {
+        false
+    }
+
+    #[inline]
+    fn accepts_empty_headers(&self) -> bool {
         true
     }
 
@@ -202,33 +207,58 @@ impl Module for HttpArenaBaseline {
             return;
         }
 
-        if req.path.eq_ignore_ascii_case(b"/spec/headers") {
-            match req.method {
-                b"GET" | b"POST" => {
-                    resp.set_status(200);
-                    resp.set_content_type(b"text/plain");
-                    let body = resp.body_mut();
-                    body.clear();
-                    for (name, value) in req.headers.iter() {
-                        body.extend_from_slice(name);
-                        body.extend_from_slice(b": ");
-                        body.extend_from_slice(value);
-                        body.push(b'\n');
-                    }
-                }
-                _ => {
-                    resp.set_status(405);
-                    resp.set_content_type(b"text/plain");
-                    resp.push_header(b"Allow", b"GET, POST");
-                    resp.set_body(b"Method Not Allowed");
-                }
-            }
-            return;
-        }
-
         resp.set_status(404);
         resp.set_content_type(b"text/plain");
         resp.set_body(b"Not Found");
+    }
+}
+
+/// Handles `/spec/headers` by echoing incoming request headers verbatim.
+struct HttpArenaHeaders;
+
+impl Module for HttpArenaHeaders {
+    #[inline]
+    fn needs_headers(&self) -> bool {
+        true
+    }
+
+    #[inline]
+    fn accepts_body(&self) -> bool {
+        true
+    }
+
+    #[inline]
+    fn max_body_bytes(&self) -> usize {
+        25 * 1024 * 1024
+    }
+
+    fn handle(&self, req: &ModuleRequest<'_>, resp: &mut ModuleResponse) {
+        if !req.path.eq_ignore_ascii_case(b"/spec/headers") {
+            resp.set_status(404);
+            resp.set_content_type(b"text/plain");
+            resp.set_body(b"Not Found");
+            return;
+        }
+        match req.method {
+            b"GET" | b"POST" => {
+                resp.set_status(200);
+                resp.set_content_type(b"text/plain");
+                let body = resp.body_mut();
+                body.clear();
+                for (name, value) in req.headers.iter() {
+                    body.extend_from_slice(name);
+                    body.extend_from_slice(b": ");
+                    body.extend_from_slice(value);
+                    body.push(b'\n');
+                }
+            }
+            _ => {
+                resp.set_status(405);
+                resp.set_content_type(b"text/plain");
+                resp.push_header(b"Allow", b"GET, POST");
+                resp.set_body(b"Method Not Allowed");
+            }
+        }
     }
 }
 
@@ -261,6 +291,11 @@ impl Module for HttpArenaJson {
     #[inline]
     fn needs_headers(&self) -> bool {
         false
+    }
+
+    #[inline]
+    fn accepts_empty_headers(&self) -> bool {
+        true
     }
 
     #[inline]
@@ -306,6 +341,7 @@ fn main() -> ExitCode {
 
     let mut registry = ModuleRegistry::new();
     registry.register("httparena", Arc::new(HttpArenaBaseline));
+    registry.register("httparena_headers", Arc::new(HttpArenaHeaders));
     registry.register("httparena_json", Arc::new(json_mod));
     caph::main_with_modules(registry)
 }
@@ -464,8 +500,14 @@ mod tests {
         assert_eq!(resp.body, bin);
 
         resp.reset();
+        let h = HttpArenaHeaders;
+        assert!(HttpArenaBaseline.accepts_empty_headers());
+        assert!(!HttpArenaBaseline.needs_headers());
+        assert!(!h.accepts_empty_headers());
+        assert!(h.needs_headers());
+        assert!(HttpArenaJson { dataset: Vec::new() }.accepts_empty_headers());
         let hdrs: [(&[u8], &[u8]); 2] = [(b"Host", b"localhost"), (b"X-Spec-Probe", b"abc123")];
-        m.handle(&mk_req(b"POST", b"/spec/headers", b"", ModuleHeaders::Slice(&hdrs), b"ignored"), &mut resp);
+        h.handle(&mk_req(b"POST", b"/spec/headers", b"", ModuleHeaders::Slice(&hdrs), b"ignored"), &mut resp);
         assert_eq!(resp.status, 200);
         assert_eq!(resp.content_type, Some(b"text/plain".as_slice()));
         assert_eq!(resp.body, b"Host: localhost\nX-Spec-Probe: abc123\n");
